@@ -103,24 +103,24 @@ function includeWTrackerMessages<T extends Message | ChatMessage>(messages: T[],
   return copyMessages;
 }
 
-async function deleteTracker(messageId: number, prompt?: { title: string; message: string }): Promise<boolean> {
+async function deleteTracker(messageId: number, showPrompt: boolean = true, doRender: boolean = true) {
   const message = globalContext.chat[messageId];
-  if (!message?.extra?.[EXTENSION_KEY]) return true; // Message already has no tracker
+  if (!message?.extra?.[EXTENSION_KEY]) return;
 
   let confirm = true;
-  if (prompt) {
-    confirm = await globalContext.Popup.show.confirm(prompt.title, prompt.message);
+  if (showPrompt) {
+    confirm = await globalContext.Popup.show.confirm(
+      'Delete Tracker',
+      'Are you sure you want to delete the tracker data for this message? This cannot be undone.',
+    );
   }
 
   if (confirm) {
     delete message.extra[EXTENSION_KEY];
     await globalContext.saveChat();
-    renderTracker(messageId); // This will remove the rendered tracker
-    if (prompt) st_echo('success', 'Tracker data removed.');
-    return true;
+    if (doRender) renderTracker(messageId); // This will remove the rendered tracker
+    if (showPrompt) st_echo('success', 'Tracker data deleted.');
   }
-
-  return false;
 }
 
 async function editTracker(messageId: number) {
@@ -220,6 +220,7 @@ async function generateTracker(id: number) {
   if (existingTracker) {
     const detailsElements = existingTracker.querySelectorAll('details');
     detailsState = Array.from(detailsElements).map((detail) => detail.open);
+    deleteTracker(id, false, false);
   }
   try {
     mainButton?.classList.add('spinning');
@@ -365,19 +366,9 @@ async function initializeGlobalUI() {
     } else if (target.classList.contains('wtracker-edit-button')) {
       editTracker(messageId);
     } else if (target.classList.contains('wtracker-regenerate-button')) {
-      deleteTracker(messageId, {
-        title: 'Regenerate Tracker',
-        message: 'Are you sure you want to regenerate the tracker data for this message? This cannot be undone.',
-      }).then((deleted) => {
-        if (deleted) {
-          generateTracker(messageId);
-        }
-      });
+      generateTracker(messageId);
     } else if (target.classList.contains('wtracker-delete-button')) {
-      deleteTracker(messageId, {
-        title: 'Delete Tracker',
-        message: 'Are you sure you want to delete the tracker data for this message? This cannot be undone.',
-      });
+      deleteTracker(messageId);
     }
   });
 
@@ -399,7 +390,7 @@ async function initializeGlobalUI() {
   const settings = settingsManager.getSettings();
   globalContext.eventSource.on(
     EventNames.CHARACTER_MESSAGE_RENDERED,
-    (messageId: number) => incomingTypes.includes(settings.autoMode) && deleteTracker(messageId).then(() => generateTracker(messageId)),
+    (messageId: number) => incomingTypes.includes(settings.autoMode) && generateTracker(messageId),
   );
   globalContext.eventSource.on(
     EventNames.USER_MESSAGE_RENDERED,
