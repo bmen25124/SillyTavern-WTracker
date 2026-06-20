@@ -73,8 +73,7 @@ function includeWTrackerMessages<T extends Message | ChatMessage>(messages: T[],
     for (let i = 0; i < settings.includeLastXWTrackerMessages; i++) {
       let foundMessage: T | null = null;
       let foundIndex = -1;
-      for (let j = copyMessages.length - 2; j >= 0; j--) {
-        // -2 to skip current message
+      for (let j = copyMessages.length - 1; j >= 0; j--) {
         const message = copyMessages[j];
         const extra = 'source' in message ? (message as Message).source?.extra : (message as ChatMessage).extra;
         // @ts-ignore
@@ -104,20 +103,23 @@ function includeWTrackerMessages<T extends Message | ChatMessage>(messages: T[],
   return copyMessages;
 }
 
-async function deleteTracker(messageId: number) {
+async function deleteTracker(messageId: number, showPrompt: boolean = true, doRender: boolean = true) {
   const message = globalContext.chat[messageId];
   if (!message?.extra?.[EXTENSION_KEY]) return;
 
-  const confirm = await globalContext.Popup.show.confirm(
-    'Delete Tracker',
-    'Are you sure you want to delete the tracker data for this message? This cannot be undone.',
-  );
+  let confirm = true;
+  if (showPrompt) {
+    confirm = await globalContext.Popup.show.confirm(
+      'Delete Tracker',
+      'Are you sure you want to delete the tracker data for this message? This cannot be undone.',
+    );
+  }
 
   if (confirm) {
     delete message.extra[EXTENSION_KEY];
     await globalContext.saveChat();
-    renderTracker(messageId); // This will remove the rendered tracker
-    st_echo('success', 'Tracker data deleted.');
+    if (doRender) renderTracker(messageId); // This will remove the rendered tracker
+    if (showPrompt) st_echo('success', 'Tracker data deleted.');
   }
 }
 
@@ -218,6 +220,7 @@ async function generateTracker(id: number) {
   if (existingTracker) {
     const detailsElements = existingTracker.querySelectorAll('details');
     detailsState = Array.from(detailsElements).map((detail) => detail.open);
+    deleteTracker(id, false, false);
   }
   try {
     mainButton?.classList.add('spinning');
