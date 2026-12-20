@@ -52,7 +52,7 @@ function renderTracker(messageId: number) {
   const renderedHtml = template({ data: trackerData });
   const container = document.createElement('div');
   container.className = 'mes_wtracker';
-  container.innerHTML = renderedHtml;
+  container.innerHTML = SillyTavern.libs.DOMPurify.sanitize(renderedHtml);
 
   // Add controls
   const controls = document.createElement('div');
